@@ -270,6 +270,15 @@ function AquariumScreen:updateStatus(msg)
     self:refreshActionBar()
 end
 
+-- Records (game-common's puzzle_stats.lua): nil until the player solves the
+-- puzzle. The time comes from the board's timer; a hint keeps it out of
+-- the records, and so does Reveal (board.revealed, saved with the game).
+function AquariumScreen:solveRecord()
+    local b = self.board
+    if not b.won then return nil end
+    return { size = T("%1×%1", b.n), level = b.difficulty, assisted = b.revealed or nil }
+end
+
 -- Reveal marks the board won, so it ends the round too.
 function AquariumScreen:isRoundOver()
     return self.board.won
