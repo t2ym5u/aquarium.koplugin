@@ -111,8 +111,10 @@ function AquariumBoardWidget:onCellHold(_, ges)
     return true
 end
 
-function AquariumBoardWidget:refresh()
-    UIManager:setDirty(self, function()
+-- `parent` is the screen: UIManager repaints top-level widgets only, so
+-- marking the board itself dirty would refresh the old pixels.
+function AquariumBoardWidget:refresh(parent)
+    UIManager:setDirty(parent or self, function()
         return "ui", self.paint_rect or self.dimen
     end)
 end
@@ -175,14 +177,19 @@ function AquariumBoardWidget:paintTo(bb, x, y)
         end
     end
 
-    -- Thin grid lines
+    -- Display setting: thick grid lines (game_display.lua, loaded by the screen).
+    local lw = require("game_display").lineWidth
+
+    -- Thin grid lines (the last one kept inside the grid when thickened)
+    local thin = lw(1)
     for i = 0, n do
-        drawLine(bb, gx + i * cell, gy, 1, gw, C_GRID)
-        drawLine(bb, gx, gy + i * cell, gw, 1, C_GRID)
+        local off = i == n and 1 - thin or 0
+        drawLine(bb, gx + i * cell + off, gy, thin, gw, C_GRID)
+        drawLine(bb, gx, gy + i * cell + off, gw, thin, C_GRID)
     end
 
     -- Tank walls
-    local wall = math.max(3, math.floor(cell * 0.09))
+    local wall = lw(math.max(3, math.floor(cell * 0.09)))
     local half = math.floor(wall / 2)
     -- Wall segments overlap by a wall's width so corners close; clip them to
     -- the grid so none pokes out past the border.

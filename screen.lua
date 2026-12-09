@@ -20,6 +20,7 @@ local T               = require("ffi/util").template
 local ScreenBase          = require("screen_base")
 local MenuHelper          = require("menu_helper")
 local GenProgress         = require("gen_progress")
+local BoardZoom           = require("board_zoom")
 local AquariumBoard       = lrequire("board")
 local AquariumBoardWidget = lrequire("board_widget")
 
@@ -128,12 +129,25 @@ function AquariumScreen:buildLayout()
     local frame_pad = Size.padding.large
     local budget_w, budget_h = self:getBoardBudget(title_bar, controls)
     local board_max = math.max(math.min(budget_w, budget_h) - 2 * frame_pad, 80)
-    self.board_widget = AquariumBoardWidget:new{
-        board            = self.board,
-        max_size         = board_max,
-        cellTapCallback  = function(r, c) self:onCellTap(r, c) end,
-        cellHoldCallback = function(r, c) self:onCellHold(r, c) end,
-    }
+    local function makeWidget(scale)
+        return AquariumBoardWidget:new{
+            board            = self.board,
+            max_size         = math.floor(board_max * scale),
+            cellTapCallback  = function(r, c) self:onCellTap(r, c) end,
+            cellHoldCallback = function(r, c) self:onCellHold(r, c) end,
+        }
+    end
+    self.board_widget = makeWidget(1)
+    -- 10×10 in landscape has cells under 7 mm. The column clues (top) and
+    -- the row clues (left) stay in view.
+    BoardZoom.attach(self, self.board_widget, {
+        cell   = self.board_widget.cell,
+        build  = makeWidget,
+        frozen = function(big) return big.grid_x, big.grid_y end,
+        locate = function(big, r, c)
+            return big.grid_x + (c - 1) * big.cell, big.grid_y + (r - 1) * big.cell, big.cell, big.cell
+        end,
+    })
     local board_frame = FrameContainer:new{
         padding    = frame_pad,
         margin     = 0,
@@ -162,7 +176,7 @@ end
 
 function AquariumScreen:_afterMove()
     self.hint_cell = nil
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:_updateUndoBtn()
     self:updateStatus()
     self:_save()
@@ -185,7 +199,7 @@ end
 function AquariumScreen:onCheck()
     if self.board.won then return end
     local count = self.board:check()
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     if count == 0 then
         self:updateStatus(_("No errors found!"))
     else
@@ -195,7 +209,7 @@ end
 
 function AquariumScreen:onReveal()
     self.board:reveal()
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:_updateUndoBtn()
     self:_save()
     self:updateStatus(_("Solution revealed."))
